@@ -64,11 +64,18 @@ class _StudyPlannerScreenState extends State<StudyPlannerScreen> {
     });
   }
 
-  // LOGIC: Add a sample goal
-  void addGoal() {
-    setState(() {
-      goals.add({'subject': 'Database Systems', 'hours': 2, 'done': false});
-    });
+  // LOGIC: Open the screen for adding a new goal
+  Future<void> openAddGoalScreen() async {
+    final newGoal = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (context) => const AddGoalScreen()),
+    );
+
+    if (newGoal != null) {
+      setState(() {
+        goals.add(newGoal);
+      });
+    }
   }
 
   // STATIC: Build the screen
@@ -163,7 +170,7 @@ class _StudyPlannerScreenState extends State<StudyPlannerScreen> {
 
       // STATIC: FloatingActionButton
       floatingActionButton: FloatingActionButton(
-        onPressed: addGoal,
+        onPressed: openAddGoalScreen,
         child: const Icon(Icons.add),
       ),
     );
@@ -194,6 +201,74 @@ class StatCard extends StatelessWidget {
               '$value',
               style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// STATIC: Screen for adding a new study goal
+class AddGoalScreen extends StatefulWidget {
+  const AddGoalScreen({super.key});
+
+  @override
+  State<AddGoalScreen> createState() => _AddGoalScreenState();
+}
+
+class _AddGoalScreenState extends State<AddGoalScreen> {
+  // LOGIC: Text controllers
+  final TextEditingController subjectController = TextEditingController();
+  final TextEditingController hoursController = TextEditingController();
+
+  // LOGIC: Save a new goal
+  void saveGoal() {
+    final subject = subjectController.text.trim();
+    final hours = int.tryParse(hoursController.text.trim());
+
+    if (subject.isEmpty || hours == null || hours <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a subject and valid study hours.')),
+      );
+      return;
+    }
+
+    Navigator.pop(context, {'subject': subject, 'hours': hours, 'done': false});
+  }
+
+  @override
+  void dispose() {
+    subjectController.dispose();
+    hoursController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Add Study Goal')),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            TextField(
+              controller: subjectController,
+              decoration: const InputDecoration(
+                labelText: 'Subject name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: hoursController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Study hours',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(onPressed: saveGoal, child: const Text('Save Goal')),
           ],
         ),
       ),
