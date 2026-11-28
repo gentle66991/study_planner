@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'database_helper.dart';
+
 // STATIC: Main function
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await DatabaseHelper.instance.database;
+
   runApp(const StudyPlannerApp());
 }
 
@@ -29,6 +35,31 @@ class StudyPlannerScreen extends StatefulWidget {
 }
 
 class _StudyPlannerScreenState extends State<StudyPlannerScreen> {
+  // LOGIC: Load saved goals when the screen starts
+  @override
+  void initState() {
+    super.initState();
+    loadGoals();
+  }
+
+  // LOGIC: Load goals from SQLite
+  Future<void> loadGoals() async {
+    final savedGoals = await DatabaseHelper.instance.getGoals();
+
+    if (!mounted) return;
+
+    setState(() {
+      goals = savedGoals.map((goal) {
+        return {
+          'id': goal['id'],
+          'subject': goal['subject'],
+          'hours': goal['hours'],
+          'done': goal['done'] == 1,
+        };
+      }).toList();
+    });
+  }
+
   // LOGIC: List of study goals
   List<Map<String, dynamic>> goals = [
     {'subject': 'Mathematics', 'hours': 2, 'done': false},
@@ -51,14 +82,31 @@ class _StudyPlannerScreenState extends State<StudyPlannerScreen> {
   }
 
   // LOGIC: Toggle goal completion
-  void toggleGoal(int index) {
+  // LOGIC: Toggle completion and update the database
+  Future<void> toggleGoal(int index) async {
+    final goal = goals[index];
+
+    final updatedGoal = {...goal, 'done': !(goal['done'] as bool)};
+
+    await DatabaseHelper.instance.updateGoal({
+      'id': updatedGoal['id'],
+      'subject': updatedGoal['subject'],
+      'hours': updatedGoal['hours'],
+      'done': updatedGoal['done'] ? 1 : 0,
+    });
+
     setState(() {
-      goals[index]['done'] = !goals[index]['done'];
+      goals[index] = updatedGoal;
     });
   }
 
   // LOGIC: Delete a goal
-  void deleteGoal(int index) {
+  // LOGIC: Delete a goal from SQLite and the screen
+  Future<void> deleteGoal(int index) async {
+    final id = goals[index]['id'];
+
+    await DatabaseHelper.instance.deleteGoal(id);
+
     setState(() {
       goals.removeAt(index);
     });
@@ -72,8 +120,19 @@ class _StudyPlannerScreenState extends State<StudyPlannerScreen> {
     );
 
     if (newGoal != null) {
+      final id = await DatabaseHelper.instance.insertGoal({
+        'subject': newGoal['subject'],
+        'hours': newGoal['hours'],
+        'done': 0,
+      });
+
       setState(() {
-        goals.add(newGoal);
+        goals.add({
+          'id': id,
+          'subject': newGoal['subject'],
+          'hours': newGoal['hours'],
+          'done': false,
+        });
       });
     }
   }
